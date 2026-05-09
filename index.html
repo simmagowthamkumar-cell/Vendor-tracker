@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Vendor Ticket Tracker — CIEL HR Services</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
+:root {
+  --bg: #0f1117; --surface: #1a1d27; --surface2: #20243280;
+  --border: #2a2d3a; --accent: #f5a623; --accent-dim: rgba(245,166,35,0.1);
+  --text: #e8eaf0; --muted: #7a7f95;
+  --success: #4caf82; --danger: #e05c5c; --info: #5b9cf6; --purple: #9c6fe0;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+
+/* NAV TABS */
+.nav { background: #1a1d27; border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 24px; gap: 4px; position: sticky; top: 0; z-index: 100; }
+.nav-logo { display: flex; align-items: center; gap: 12px; margin-right: 24px; padding: 14px 0; border-right: 1px solid var(--border); padding-right: 24px; }
+.logo-box { background: var(--accent); border-radius: 8px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 900; color: #000; }
+.company { font-size: 12px; font-weight: 700; color: var(--accent); }
+.tool { font-size: 15px; font-weight: 700; }
+.tab { padding: 16px 18px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap; }
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.offline-pill { background: rgba(76,175,130,0.12); border: 1px solid rgba(76,175,130,0.3); border-radius: 20px; padding: 4px 12px; font-size: 11px; color: var(--success); font-weight: 600; display: flex; align-items: center; gap: 5px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
+.count-pill { background: var(--accent-dim); border: 1px solid rgba(245,166,35,0.3); border-radius: 20px; padding: 4px 12px; font-size: 11px; color: var(--accent); font-weight: 700; }
+
+/* PAGES */
+.page { display: none; max-width: 960px; margin: 0 auto; padding: 28px 24px; }
+.page.active { display: block; }
+
+/* CARDS */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
+.card-title { font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; display: block; }
+
+/* FORM */
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+input, textarea, select {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px;
+  padding: 10px 13px; outline: none; width: 100%; transition: border-color 0.2s;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+input::placeholder, textarea::placeholder { color: #4a4f65; }
+select option { background: #1a1d27; }
+textarea { min-height: 100px; resize: vertical; line-height: 1.6; }
+
+/* BUTTONS */
+.btn { padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif; border: 1px solid; transition: all 0.2s; display: inline-flex; align-items: center; gap: 7px; }
+.btn-primary { background: var(--accent); color: #000; border-color: var(--accent); }
+.btn-primary:hover { background: #ffb83f; }
+.btn-excel { background: rgba(76,175,130,0.1); border-color: rgba(76,175,130,0.35); color: var(--success); }
+.btn-excel:hover { background: rgba(76,175,130,0.2); }
+.btn-pdf { background: rgba(91,156,246,0.1); border-color: rgba(91,156,246,0.35); color: var(--info); }
+.btn-pdf:hover { background: rgba(91,156,246,0.2); }
+.btn-danger { background: rgba(224,92,92,0.1); border-color: rgba(224,92,92,0.35); color: var(--danger); }
+.btn-danger:hover { background: rgba(224,92,92,0.2); }
+.btn-ghost { background: rgba(122,127,149,0.1); border-color: rgba(122,127,149,0.25); color: var(--muted); }
+.btn-ghost:hover { background: rgba(122,127,149,0.2); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* BADGES */
+.badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 5px; font-size: 11px; font-weight: 700; border: 1px solid; }
+
+/* CLASSIFY RESULT */
+.result-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.res-badge { border-radius: 8px; padding: 7px 13px; display: flex; flex-direction: column; gap: 2px; border: 1px solid; }
+.res-badge-label { font-size: 9px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; opacity: 0.65; }
+.res-badge-value { font-size: 12px; font-weight: 700; }
+
+/* CONFIDENCE */
+.conf-wrap { margin: 10px 0 14px; }
+.conf-label { font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 5px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+.conf-bg { background: var(--border); border-radius: 99px; height: 5px; overflow: hidden; }
+.conf-fill { height: 100%; border-radius: 99px; transition: width 0.8s ease; }
+
+/* SUMMARY BOX */
+.summary-box { background: var(--bg); border-left: 3px solid var(--accent); border-radius: 8px; padding: 12px 15px; font-size: 13px; line-height: 1.6; margin-bottom: 12px; }
+.steps-box { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.step { display: flex; gap: 10px; align-items: flex-start; background: var(--bg); border-radius: 8px; padding: 10px 13px; font-size: 13px; line-height: 1.5; }
+.step-n { width: 20px; height: 20px; border-radius: 50%; background: var(--accent-dim); border: 1px solid rgba(245,166,35,0.35); color: var(--accent); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+
+/* KEYWORD TAGS */
+.kw-row { margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+.kw { display: inline-block; background: var(--accent-dim); border: 1px solid rgba(245,166,35,0.22); border-radius: 4px; padding: 1px 7px; margin: 2px 3px; font-size: 11px; color: var(--accent); }
+
+/* DEACT ALERT */
+.deact-alert { background: rgba(224,92,92,0.08); border: 1px solid rgba(224,92,92,0.28); border-radius: 8px; padding: 9px 13px; font-size: 13px; color: var(--danger); margin-bottom: 12px; }
+
+/* EXAMPLES */
+.ex-row { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.ex-label { font-size: 11px; color: var(--muted); }
+.ex-btn { background: transparent; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font-size: 11px; padding: 3px 9px; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+.ex-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* LOG TABLE */
+.log-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+.log-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.filter-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+.filter-row select, .filter-row input { width: auto; padding: 7px 11px; font-size: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th { background: var(--bg); color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+tbody tr:hover { background: rgba(255,255,255,0.03); }
+tbody td { padding: 11px 12px; vertical-align: middle; }
+.no-data { text-align: center; padding: 48px; color: var(--muted); font-size: 14px; }
+
+/* STATS */
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+.stat-label { font-size: 10px; color: var(--muted); font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 8px; }
+.stat-value { font-size: 28px; font-weight: 700; color: var(--text); }
+.stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* REPORT FILTER */
+.report-filter { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+.report-filter select, .report-filter input { width: auto; padding: 8px 12px; font-size: 13px; }
+
+/* PRINT / PDF */
+@media print {
+  .nav, .card:first-child, .log-actions, .filter-row, .report-filter, .btn { display: none !important; }
+  body { background: white; color: black; }
+  table { font-size: 11px; }
+  thead th { background: #eee; color: #333; }
+}
+
+/* TOAST */
+.toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; font-size: 13px; font-weight: 600; color: var(--text); box-shadow: 0 8px 32px rgba(0,0,0,0.4); animation: slideUp 0.3s ease; z-index: 999; display: none; }
+.toast.show { display: block; }
+@keyframes slideUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+@keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+.fadeIn { animation: fadeIn 0.3s ease; }
+
+/* REPORT PDF */
+#report-pdf-content { display: none; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<div class="nav">
+  <div class="nav-logo">
+    <div class="logo-box">C</div>
+    <div>
+      <div class="company">CIEL HR Services</div>
+      <div class="tool">Vendor Ticket Tracker</div>
+    </div>
+  </div>
+  <div class="tab active" onclick="showPage('classify')">⚡ Classify Ticket</div>
+  <div class="tab" onclick="showPage('log')">📋 Ticket Log</div>
+  <div class="tab" onclick="showPage('reports')">📊 Reports</div>
+  <div class="nav-right">
+    <div class="offline-pill"><div class="dot"></div> Offline</div>
+    <div class="count-pill" id="total-count">0 tickets</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ PAGE 1: CLASSIFY ═══════════════════════════════════════ -->
+<div class="page active" id="page-classify">
+
+  <div class="card">
+    <span class="card-title">Vendor Details</span>
+    <div class="row3">
+      <div class="field"><label>Vendor Name</label><input id="v-name" placeholder="e.g. Krishna Fast Foods"/></div>
+      <div class="field"><label>Vendor / Outlet ID</label><input id="v-id" placeholder="e.g. VND-00234"/></div>
+      <div class="field"><label>Reported By (Your Name)</label><input id="v-agent" placeholder="e.g. Subhashini"/></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>City / Location</label><input id="v-city" placeholder="e.g. Hyderabad"/></div>
+      <div class="field"><label>Contact Number (Optional)</label><input id="v-contact" placeholder="e.g. 9876543210"/></div>
+    </div>
+    <div class="field" style="margin-bottom:10px;">
+      <label>Ticket Description</label>
+      <textarea id="ticket-input" placeholder="Describe the vendor issue — deactivation, payment dispute, fraud, technical problem, onboarding, etc..."></textarea>
+    </div>
+    <div class="ex-row">
+      <span class="ex-label">Try example:</span>
+      <button class="ex-btn" onclick="loadEx(0)">Trademark</button>
+      <button class="ex-btn" onclick="loadEx(1)">Fraud</button>
+      <button class="ex-btn" onclick="loadEx(2)">Payment</button>
+      <button class="ex-btn" onclick="loadEx(3)">Tech Issue</button>
+      <button class="ex-btn" onclick="loadEx(4)">Onboarding</button>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="classify()">⚡ Classify & Save to Log</button>
+      <button class="btn btn-ghost" onclick="clearForm()">✕ Clear</button>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="result-section" style="display:none;" class="fadeIn">
+    <div class="card">
+      <span class="card-title">Classification Result</span>
+      <div id="result-strip" class="result-strip"></div>
+      <div id="deact-alert" style="display:none;" class="deact-alert"></div>
+      <div class="conf-wrap">
+        <div class="conf-label"><span>Classification Confidence</span><span id="conf-pct"></span></div>
+        <div class="conf-bg"><div class="conf-fill" id="conf-bar"></div></div>
+      </div>
+      <div class="summary-box" id="summary-box"></div>
+      <div id="kw-box" class="kw-row" style="display:none;"></div>
+      <div class="card-title" style="margin-top:4px;">Suggested Next Steps</div>
+      <div class="steps-box" id="steps-box"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+        <button class="btn btn-primary" onclick="saveToLog()" id="save-btn">💾 Save to Log</button>
+        <button class="btn btn-ghost" onclick="document.getElementById('result-section').style.display='none'">Dismiss</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ PAGE 2: LOG ═══════════════════════════════════════ -->
+<div class="page" id="page-log">
+  <div class="log-header">
+    <div>
+      <div style="font-size:18px;font-weight:700;">Ticket Log</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px;">All classified tickets saved this session</div>
+    </div>
+    <div class="log-actions">
+      <button class="btn btn-excel" onclick="exportExcel()">📊 Export Excel</button>
+      <button class="btn btn-pdf" onclick="exportLogPDF()">📄 Export PDF</button>
+      <button class="btn btn-danger" onclick="clearLog()">🗑 Clear All</button>
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px 18px;">
+    <div class="filter-row">
+      <select id="filter-cat" onchange="renderLog()">
+        <option value="">All Categories</option>
+        <option>Fraud & Trademark</option>
+        <option>Deactivation & Reactivation</option>
+        <option>Payment & Finance</option>
+        <option>Technical Issue</option>
+        <option>Onboarding</option>
+        <option>Performance & SLA</option>
+        <option>Partner Complaint</option>
+      </select>
+      <select id="filter-pri" onchange="renderLog()">
+        <option value="">All Priorities</option>
+        <option>Critical</option>
+        <option>High</option>
+        <option>Medium</option>
+        <option>Low</option>
+      </select>
+      <input type="date" id="filter-from" onchange="renderLog()" style="width:150px;" />
+      <input type="date" id="filter-to" onchange="renderLog()" style="width:150px;" />
+      <input type="text" id="filter-search" placeholder="Search vendor..." oninput="renderLog()" style="width:180px;" />
+      <button class="btn btn-ghost" style="padding:7px 12px;font-size:12px;" onclick="resetFilters()">Reset</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table id="log-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Date & Time</th>
+            <th>Vendor Name</th>
+            <th>Vendor ID</th>
+            <th>City</th>
+            <th>Category</th>
+            <th>Deactivation Type</th>
+            <th>Route To</th>
+            <th>Priority</th>
+            <th>ETA</th>
+            <th>Escalation</th>
+            <th>Agent</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="log-body">
+          <tr><td colspan="13" class="no-data">No tickets logged yet. Classify a ticket first.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ PAGE 3: REPORTS ═══════════════════════════════════════ -->
+<div class="page" id="page-reports">
+  <div class="log-header">
+    <div>
+      <div style="font-size:18px;font-weight:700;">Reports & Analytics</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px;">Summary view by date range</div>
+    </div>
+    <div class="log-actions">
+      <button class="btn btn-excel" onclick="exportReportExcel()">📊 Export Report Excel</button>
+      <button class="btn btn-pdf" onclick="exportReportPDF()">📄 Export Report PDF</button>
+    </div>
+  </div>
+
+  <div class="report-filter card" style="padding:16px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px;">
+    <span style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Filter by:</span>
+    <select id="rpt-range" onchange="updateReport()">
+      <option value="today">Today</option>
+      <option value="week">This Week</option>
+      <option value="month" selected>This Month</option>
+      <option value="all">All Time</option>
+      <option value="custom">Custom Range</option>
+    </select>
+    <input type="date" id="rpt-from" style="display:none;width:150px;" onchange="updateReport()" />
+    <input type="date" id="rpt-to" style="display:none;width:150px;" onchange="updateReport()" />
+  </div>
+
+  <div id="report-content">
+    <div class="stats-grid" id="stats-grid"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+      <div class="card">
+        <span class="card-title">By Category</span>
+        <div id="cat-breakdown"></div>
+      </div>
+      <div class="card">
+        <span class="card-title">By Priority</span>
+        <div id="pri-breakdown"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="card-title">By Team Routed</span>
+      <div id="team-breakdown"></div>
+    </div>
+
+    <div class="card" style="margin-top:4px;">
+      <span class="card-title">Ticket Detail for Selected Period</span>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Date</th><th>Vendor</th><th>ID</th><th>Category</th><th>Route To</th><th>Priority</th><th>Agent</th>
+            </tr>
+          </thead>
+          <tbody id="rpt-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────
+const RULES = [
+  { category:"Fraud & Trademark", deactivationStatus:"Trademark", routeTo:"Legal & Compliance", priority:"High", escalation:true, eta:"5–7 business days", keywords:["trademark","brand conflict","brand issue","intellectual property","ip conflict","logo conflict","name conflict","brand name","brand clearance"], steps:["Request legal clearance documents (NOC, court order, brand resolution letter) from vendor.","Raise a ticket with Legal & Compliance team attaching all documents provided.","Follow up every 2 business days; update vendor on status until resolution."], summary:"Vendor deactivated due to trademark/brand conflict. Legal clearance documents required before reactivation." },
+  { category:"Fraud & Trademark", deactivationStatus:"Fraudulent", routeTo:"Trust & Safety", priority:"Critical", escalation:true, eta:"7–10 business days", keywords:["fraud","fraudulent","fake","scam","suspicious","flagged","blocked account","fake documents","impersonation","money laundering","identity fraud"], steps:["Request full KYC: GST certificate, bank statement, FSSAI licence, government ID.","Escalate immediately to Trust & Safety with all evidence provided by vendor.","Do not reactivate until Trust & Safety provides written clearance."], summary:"Account flagged as fraudulent. Full KYC verification and Trust & Safety clearance required before any action." },
+  { category:"Deactivation & Reactivation", deactivationStatus:"Permanent Shut", routeTo:"Operations", priority:"High", escalation:true, eta:"10–14 business days", keywords:["permanent","permanently deactivated","permanent shut","permanently closed","banned","permanently blocked","perma"], steps:["Verify the reason for permanent deactivation in internal records.","If vendor disputes, escalate to Operations with all supporting documents.","Inform vendor that permanent deactivations require senior management approval."], summary:"Account permanently deactivated. Reactivation requires senior-level review and Operations approval." },
+  { category:"Deactivation & Reactivation", deactivationStatus:"Temporary Shut", routeTo:"Operations", priority:"Medium", escalation:false, eta:"2–3 business days", keywords:["temporary","temporarily","temp shut","temporary deactivation","suspended","suspension","inactive","reactivate","reactivation","account closed","shut down","shut temporarily"], steps:["Confirm specific reason for temporary deactivation with vendor.","Raise reactivation request in Operations portal with vendor name and ID.","Follow up within 24 hours and keep vendor updated on progress."], summary:"Account temporarily deactivated or suspended. Operations can process reactivation after document verification." },
+  { category:"Payment & Finance", deactivationStatus:"Not Applicable", routeTo:"Finance", priority:"High", escalation:false, eta:"3–5 business days", keywords:["payment","payout","not received","not credited","pending payment","overdue","invoice","settlement","funds","money","bank","credited","remittance","dues","unpaid","₹","rs.","amount not","amount pending"], steps:["Collect vendor bank details, invoice number, and expected payment date.","Raise payment dispute with Finance team including all transaction details.","Follow up daily until payment confirmed; share reference ticket number with vendor."], summary:"Vendor reporting payment or payout issue. Finance team review required to verify and process the settlement." },
+  { category:"Technical Issue", deactivationStatus:"Not Applicable", routeTo:"Tech Support", priority:"Medium", escalation:false, eta:"1–2 business days", keywords:["error","bug","app","crash","not working","503","404","500","login issue","portal","update menu","slow","loading","feature not","glitch","broken","technical","system","website","platform","unable to access","cannot login","not loading","app issue"], steps:["Collect error screenshots, error code, device type, and app version from vendor.","Raise a tech support ticket with all details attached.","Check for known outages before escalating; update vendor with ETA."], summary:"Vendor facing technical issue with platform or app. Tech Support will investigate and resolve." },
+  { category:"Onboarding", deactivationStatus:"Not Applicable", routeTo:"Partner Support", priority:"Low", escalation:false, eta:"1–2 business days", keywords:["onboard","onboarding","new vendor","register","registration","sign up","signup","joining","new partner","account creation","new account","how to join","getting started","new outlet","new registration"], steps:["Share onboarding checklist: GST, FSSAI licence, PAN card, bank details.","Guide vendor through registration portal step by step.","Assign a Partner Support executive to monitor until account is fully active."], summary:"New vendor seeking to join the platform. Partner Support to guide through full onboarding process." },
+  { category:"Performance & SLA", deactivationStatus:"Not Applicable", routeTo:"Operations", priority:"Medium", escalation:false, eta:"3–5 business days", keywords:["performance","sla","rating","low rating","order acceptance","cancellation","delivery","late delivery","delay","score","metrics","kpi","target","not meeting","review","compliance","penalty","negative rating"], steps:["Pull vendor's performance dashboard and identify specific failing metrics.","Share detailed performance report with vendor with areas for improvement.","Schedule a review call and set a 30-day improvement plan."], summary:"Vendor facing performance or SLA compliance issues. Operations to review metrics and implement improvement plan." },
+  { category:"Partner Complaint", deactivationStatus:"Not Applicable", routeTo:"Partner Support", priority:"Medium", escalation:false, eta:"2–3 business days", keywords:["complaint","unhappy","not happy","issue with","problem with","dissatisfied","dispute","feedback","concern","poor service","bad experience","not satisfied","raise concern"], steps:["Acknowledge vendor complaint and log it with a reference ticket number.","Investigate by reviewing interaction history and records.","Provide vendor a resolution timeline and follow up until fully closed."], summary:"Vendor raised a complaint or concern. Partner Support to investigate and resolve within agreed SLA." }
+];
+
+const TEAM_COLORS = { "Legal & Compliance":"#e05c5c","Trust & Safety":"#9c6fe0","Operations":"#4caf82","Finance":"#5b9cf6","Partner Support":"#f5a623","Tech Support":"#3bbfb8" };
+const PRI_COLORS = { "Critical":"#e05c5c","High":"#f5a623","Medium":"#5b9cf6","Low":"#4caf82" };
+const EXAMPLES = [
+  { name:"Krishna Fast Foods", id:"VND-00234", city:"Hyderabad", contact:"", agent:"Subhashini", ticket:"Our outlet was deactivated 3 months ago due to a trademark conflict. We have legal clearance now. Please reactivate our account." },
+  { name:"Spice Garden", id:"VND-00891", city:"Hyderabad", contact:"9876540001", agent:"Subhashini", ticket:"Account blocked and flagged as fraudulent. We have valid GST, bank statements, and FSSAI to prove legitimacy. Urgent reactivation needed." },
+  { name:"Biryani House", id:"VND-01145", city:"Secunderabad", contact:"9876540002", agent:"Subhashini", ticket:"Payment of ₹45,000 for last month's orders not credited. It's 15 days past the due date. Causing cash flow issues." },
+  { name:"Café Delight", id:"VND-00567", city:"Hyderabad", contact:"", agent:"Subhashini", ticket:"Vendor app not allowing menu price updates. Getting error 503 every time. Happening for 3 days now." },
+  { name:"Green Bowl", id:"VND-00312", city:"Hyderabad", contact:"9876540003", agent:"Subhashini", ticket:"New restaurant wants to join the platform. Need help with registration, FSSAI and GST document submission." }
+];
+
+let tickets = JSON.parse(localStorage.getItem('ciel_tickets') || '[]');
+let currentResult = null;
+let currentInput = null;
+
+function saveTickets() { localStorage.setItem('ciel_tickets', JSON.stringify(tickets)); }
+function toast(msg, dur=2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+// ─── NAV ───
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  document.getElementById('page-' + p).classList.add('active');
+  const tabs = {'classify':0,'log':1,'reports':2};
+  document.querySelectorAll('.tab')[tabs[p]].classList.add('active');
+  if (p === 'log') renderLog();
+  if (p === 'reports') updateReport();
+  updateCount();
+}
+
+function updateCount() {
+  document.getElementById('total-count').textContent = tickets.length + ' ticket' + (tickets.length !== 1 ? 's' : '');
+}
+
+// ─── EXAMPLES ───
+function loadEx(i) {
+  const e = EXAMPLES[i];
+  document.getElementById('v-name').value = e.name;
+  document.getElementById('v-id').value = e.id;
+  document.getElementById('v-city').value = e.city;
+  document.getElementById('v-contact').value = e.contact;
+  document.getElementById('v-agent').value = e.agent;
+  document.getElementById('ticket-input').value = e.ticket;
+}
+
+// ─── CLASSIFY ───
+function classifyText(text) {
+  const t = text.toLowerCase();
+  let best = null, bestScore = 0, bestKw = [];
+  for (const rule of RULES) {
+    const matched = rule.keywords.filter(k => t.includes(k));
+    if (matched.length > bestScore) { bestScore = matched.length; best = rule; bestKw = matched; }
+  }
+  if (!best) {
+    best = { category:"Partner Complaint", deactivationStatus:"Not Applicable", routeTo:"Partner Support", priority:"Medium", escalation:false, eta:"2–3 business days", steps:["Acknowledge the vendor's message and log it with a reference number.","Review interaction history and gather more details.","Escalate to the correct team once root cause is identified."], summary:"Vendor issue received. Partner Support to review and route to correct team." };
+    bestKw = [];
+  }
+  const maxKw = best.keywords ? best.keywords.length : 1;
+  const conf = bestScore === 0 ? 52 : Math.min(97, 52 + Math.round((bestScore / maxKw) * 45));
+  return { rule: best, keywords: bestKw, confidence: conf };
+}
+
+function classify() {
+  const input = document.getElementById('ticket-input').value.trim();
+  if (!input) { toast('⚠ Please enter a ticket description.'); return; }
+
+  const { rule, keywords, confidence } = classifyText(input);
+  currentResult = { rule, keywords, confidence };
+  currentInput = {
+    vendorName: document.getElementById('v-name').value.trim(),
+    vendorId: document.getElementById('v-id').value.trim(),
+    city: document.getElementById('v-city').value.trim(),
+    contact: document.getElementById('v-contact').value.trim(),
+    agent: document.getElementById('v-agent').value.trim(),
+    description: input
+  };
+
+  // Render result
+  const r = rule;
+  const badges = [
+    { label:"Category", value:r.category, color:"#5b9cf6" },
+    { label:"Route To", value:r.routeTo, color:TEAM_COLORS[r.routeTo]||"#f5a623" },
+    { label:"Priority", value:r.priority, color:PRI_COLORS[r.priority]||"#7a7f95" },
+    { label:"Est. Resolution", value:r.eta, color:"#7a7f95" },
+  ];
+  if (r.escalation) badges.push({ label:"⚠ Escalation", value:"Required", color:"#e05c5c" });
+
+  document.getElementById('result-strip').innerHTML = badges.map(b => `
+    <div class="res-badge" style="background:${b.color}18;border-color:${b.color}44;">
+      <span class="res-badge-label" style="color:${b.color}bb">${b.label}</span>
+      <span class="res-badge-value" style="color:${b.color}">${b.value}</span>
+    </div>`).join('');
+
+  const da = document.getElementById('deact-alert');
+  if (r.deactivationStatus && r.deactivationStatus !== 'Not Applicable') {
+    da.style.display = 'block';
+    da.innerHTML = `🔴 <strong>Deactivation Type:</strong> ${r.deactivationStatus}`;
+  } else { da.style.display = 'none'; }
+
+  const barColor = confidence >= 80 ? '#4caf82' : confidence >= 60 ? '#f5a623' : '#e05c5c';
+  document.getElementById('conf-pct').textContent = confidence + '%';
+  document.getElementById('conf-bar').style.width = confidence + '%';
+  document.getElementById('conf-bar').style.background = barColor;
+
+  document.getElementById('summary-box').innerHTML = `<div style="font-size:9px;color:var(--muted);margin-bottom:5px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;">Summary</div>${r.summary}`;
+
+  const kb = document.getElementById('kw-box');
+  if (keywords.length > 0) {
+    kb.style.display = 'block';
+    kb.innerHTML = '<span style="font-size:10px;text-transform:uppercase;letter-spacing:1px;font-weight:700;color:var(--muted);margin-right:4px;">Keywords detected:</span>' + keywords.map(k => `<span class="kw">${k}</span>`).join('');
+  } else { kb.style.display = 'none'; }
+
+  document.getElementById('steps-box').innerHTML = r.steps.map((s, i) => `
+    <div class="step"><div class="step-n">${i+1}</div><span>${s}</span></div>`).join('');
+
+  document.getElementById('result-section').style.display = 'block';
+  document.getElementById('result-section').scrollIntoView({ behavior:'smooth', block:'start' });
+  document.getElementById('save-btn').disabled = false;
+}
+
+// ─── SAVE ───
+function saveToLog() {
+  if (!currentResult || !currentInput) return;
+  const now = new Date();
+  const ticket = {
+    id: 'TKT-' + String(tickets.length + 1).padStart(4, '0'),
+    datetime: now.toISOString(),
+    dateDisplay: now.toLocaleString('en-IN', { dateStyle:'medium', timeStyle:'short' }),
+    ...currentInput,
+    category: currentResult.rule.category,
+    deactivationStatus: currentResult.rule.deactivationStatus,
+    routeTo: currentResult.rule.routeTo,
+    priority: currentResult.rule.priority,
+    escalation: currentResult.rule.escalation ? 'Yes' : 'No',
+    eta: currentResult.rule.eta,
+    confidence: currentResult.confidence + '%',
+    summary: currentResult.rule.summary,
+    steps: currentResult.rule.steps.join(' | ')
+  };
+  tickets.push(ticket);
+  saveTickets();
+  updateCount();
+  toast('✅ Ticket saved to log!');
+  document.getElementById('save-btn').disabled = true;
+  document.getElementById('save-btn').textContent = '✓ Saved';
+}
+
+function clearForm() {
+  ['v-name','v-id','v-city','v-contact','v-agent','ticket-input'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('result-section').style.display = 'none';
+  currentResult = null; currentInput = null;
+}
+
+// ─── LOG PAGE ───
+function filteredTickets() {
+  const cat = document.getElementById('filter-cat').value;
+  const pri = document.getElementById('filter-pri').value;
+  const from = document.getElementById('filter-from').value;
+  const to = document.getElementById('filter-to').value;
+  const search = document.getElementById('filter-search').value.toLowerCase();
+  return tickets.filter(t => {
+    const d = new Date(t.datetime);
+    const dStr = d.toISOString().slice(0,10);
+    if (cat && t.category !== cat) return false;
+    if (pri && t.priority !== pri) return false;
+    if (from && dStr < from) return false;
+    if (to && dStr > to) return false;
+    if (search && !t.vendorName.toLowerCase().includes(search) && !t.vendorId.toLowerCase().includes(search)) return false;
+    return true;
+  });
+}
+
+function renderLog() {
+  const data = filteredTickets();
+  const tbody = document.getElementById('log-body');
+  if (data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="13" class="no-data">No tickets match the current filters.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map((t, i) => {
+    const tc = TEAM_COLORS[t.routeTo] || '#f5a623';
+    const pc = PRI_COLORS[t.priority] || '#7a7f95';
+    const ec = t.escalation === 'Yes' ? '#e05c5c' : '#4caf82';
+    return `<tr>
+      <td style="color:var(--muted);font-size:11px;">${t.id}</td>
+      <td style="font-size:12px;white-space:nowrap;">${t.dateDisplay}</td>
+      <td style="font-weight:600;">${t.vendorName||'—'}</td>
+      <td style="font-family:monospace;font-size:12px;">${t.vendorId||'—'}</td>
+      <td style="font-size:12px;">${t.city||'—'}</td>
+      <td><span class="badge" style="background:#5b9cf618;border-color:#5b9cf644;color:#5b9cf6;font-size:10px;">${t.category}</span></td>
+      <td style="font-size:12px;color:var(--muted);">${t.deactivationStatus === 'Not Applicable' ? '—' : t.deactivationStatus}</td>
+      <td><span class="badge" style="background:${tc}18;border-color:${tc}44;color:${tc};font-size:10px;">${t.routeTo}</span></td>
+      <td><span class="badge" style="background:${pc}18;border-color:${pc}44;color:${pc};font-size:10px;">${t.priority}</span></td>
+      <td style="font-size:12px;white-space:nowrap;">${t.eta}</td>
+      <td><span class="badge" style="background:${ec}18;border-color:${ec}44;color:${ec};font-size:10px;">${t.escalation}</span></td>
+      <td style="font-size:12px;">${t.agent||'—'}</td>
+      <td><button onclick="deleteTicket('${t.id}')" class="btn btn-danger" style="padding:4px 10px;font-size:11px;">Delete</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function deleteTicket(id) {
+  if (!confirm('Delete ticket ' + id + '?')) return;
+  tickets = tickets.filter(t => t.id !== id);
+  saveTickets(); updateCount(); renderLog(); toast('🗑 Ticket deleted.');
+}
+
+function clearLog() {
+  if (!confirm('Clear ALL tickets? This cannot be undone.')) return;
+  tickets = []; saveTickets(); updateCount(); renderLog(); toast('🗑 All tickets cleared.');
+}
+
+function resetFilters() {
+  ['filter-cat','filter-pri'].forEach(id => document.getElementById(id).value = '');
+  ['filter-from','filter-to','filter-search'].forEach(id => document.getElementById(id).value = '');
+  renderLog();
+}
+
+// ─── EXCEL EXPORT ───
+function exportExcel() {
+  const data = filteredTickets();
+  if (data.length === 0) { toast('No tickets to export.'); return; }
+  const rows = data.map(t => ({
+    'Ticket ID': t.id, 'Date & Time': t.dateDisplay,
+    'Vendor Name': t.vendorName, 'Vendor ID': t.vendorId, 'City': t.city,
+    'Contact': t.contact, 'Category': t.category,
+    'Deactivation Type': t.deactivationStatus, 'Route To': t.routeTo,
+    'Priority': t.priority, 'Escalation Required': t.escalation,
+    'Est. Resolution': t.eta, 'Confidence': t.confidence,
+    'Agent': t.agent, 'Summary': t.summary,
+    'Ticket Description': t.description, 'Steps': t.steps
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = Object.keys(rows[0]).map(k => ({ wch: Math.max(k.length, 16) }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Ticket Log');
+  XLSX.writeFile(wb, `CIEL_Vendor_Tickets_${today()}.xlsx`);
+  toast('✅ Excel exported!');
+}
+
+function exportReportExcel() {
+  const data = reportTickets();
+  if (data.length === 0) { toast('No data for selected period.'); return; }
+
+  const wb = XLSX.utils.book_new();
+
+  // Summary sheet
+  const summary = buildSummary(data);
+  const sumRows = [
+    { Metric: 'Total Tickets', Value: summary.total },
+    { Metric: 'Critical', Value: summary.critical },
+    { Metric: 'Escalations Required', Value: summary.escalations },
+    { Metric: 'Most Common Category', Value: summary.topCat },
+    { Metric: 'Most Routed Team', Value: summary.topTeam },
+  ];
+  const ws1 = XLSX.utils.json_to_sheet(sumRows);
+  XLSX.utils.book_append_sheet(wb, ws1, 'Summary');
+
+  // Detail sheet
+  const rows = data.map(t => ({
+    'Ticket ID': t.id, 'Date': t.dateDisplay, 'Vendor': t.vendorName,
+    'ID': t.vendorId, 'Category': t.category, 'Route To': t.routeTo,
+    'Priority': t.priority, 'Escalation': t.escalation, 'Agent': t.agent
+  }));
+  const ws2 = XLSX.utils.json_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb, ws2, 'Ticket Detail');
+
+  XLSX.writeFile(wb, `CIEL_Report_${today()}.xlsx`);
+  toast('✅ Report Excel exported!');
+}
+
+// ─── REPORTS PAGE ───
+function reportTickets() {
+  const range = document.getElementById('rpt-range').value;
+  const now = new Date(); const d = new Date();
+  let from, to = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+  if (range === 'today') { from = new Date(now.getFullYear(), now.getMonth(), now.getDate()); }
+  else if (range === 'week') { d.setDate(now.getDate() - now.getDay()); from = new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  else if (range === 'month') { from = new Date(now.getFullYear(), now.getMonth(), 1); }
+  else if (range === 'all') { from = new Date(0); to = new Date(9999,0,1); }
+  else {
+    const f = document.getElementById('rpt-from').value;
+    const t = document.getElementById('rpt-to').value;
+    from = f ? new Date(f) : new Date(0);
+    to = t ? new Date(t + 'T23:59:59') : new Date(9999,0,1);
+  }
+  return tickets.filter(t => { const d = new Date(t.datetime); return d >= from && d <= to; });
+}
+
+function buildSummary(data) {
+  const catCount = {}, teamCount = {};
+  let critical = 0, escalations = 0;
+  data.forEach(t => {
+    catCount[t.category] = (catCount[t.category]||0) + 1;
+    teamCount[t.routeTo] = (teamCount[t.routeTo]||0) + 1;
+    if (t.priority === 'Critical') critical++;
+    if (t.escalation === 'Yes') escalations++;
+  });
+  const topCat = Object.entries(catCount).sort((a,b)=>b[1]-a[1])[0]?.[0] || '—';
+  const topTeam = Object.entries(teamCount).sort((a,b)=>b[1]-a[1])[0]?.[0] || '—';
+  return { total:data.length, critical, escalations, topCat, topTeam, catCount, teamCount };
+}
+
+function renderBar(count, total, color) {
+  const pct = total ? Math.round((count/total)*100) : 0;
+  return `<div style="display:flex;align-items:center;gap:10px;">
+    <div style="flex:1;background:var(--border);border-radius:99px;height:6px;overflow:hidden;">
+      <div style="width:${pct}%;height:100%;background:${color};border-radius:99px;transition:width 0.6s;"></div>
+    </div>
+    <span style="font-size:12px;font-weight:700;color:${color};min-width:28px;text-align:right;">${count}</span>
+    <span style="font-size:11px;color:var(--muted);min-width:32px;">${pct}%</span>
+  </div>`;
+}
+
+function updateReport() {
+  const range = document.getElementById('rpt-range').value;
+  document.getElementById('rpt-from').style.display = range === 'custom' ? 'block' : 'none';
+  document.getElementById('rpt-to').style.display = range === 'custom' ? 'block' : 'none';
+
+  const data = reportTickets();
+  const s = buildSummary(data);
+
+  // Stats
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Total Tickets</div><div class="stat-value">${s.total}</div><div class="stat-sub">in selected period</div></div>
+    <div class="stat-card"><div class="stat-label">Critical</div><div class="stat-value" style="color:#e05c5c;">${s.critical}</div><div class="stat-sub">high urgency</div></div>
+    <div class="stat-card"><div class="stat-label">Escalations</div><div class="stat-value" style="color:#f5a623;">${s.escalations}</div><div class="stat-sub">required review</div></div>
+    <div class="stat-card"><div class="stat-label">Top Category</div><div class="stat-value" style="font-size:15px;margin-top:4px;">${s.topCat}</div><div class="stat-sub">most frequent</div></div>
+  `;
+
+  // Category breakdown
+  const cats = ['Deactivation & Reactivation','Fraud & Trademark','Payment & Finance','Technical Issue','Onboarding','Performance & SLA','Partner Complaint'];
+  document.getElementById('cat-breakdown').innerHTML = cats.map(c => `
+    <div style="margin-bottom:10px;">
+      <div style="font-size:12px;margin-bottom:4px;color:var(--text);">${c}</div>
+      ${renderBar(s.catCount[c]||0, s.total, '#5b9cf6')}
+    </div>`).join('');
+
+  // Priority breakdown
+  const pris = ['Critical','High','Medium','Low'];
+  document.getElementById('pri-breakdown').innerHTML = pris.map(p => `
+    <div style="margin-bottom:10px;">
+      <div style="font-size:12px;margin-bottom:4px;color:${PRI_COLORS[p]}">${p}</div>
+      ${renderBar(s.catCount[p]||0, s.total, PRI_COLORS[p])}
+    </div>`).join('');
+
+  // Team breakdown
+  const teams = Object.keys(TEAM_COLORS);
+  document.getElementById('team-breakdown').innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;">` +
+    teams.map(team => `
+      <div>
+        <div style="font-size:12px;margin-bottom:4px;color:${TEAM_COLORS[team]}">${team}</div>
+        ${renderBar(s.teamCount[team]||0, s.total, TEAM_COLORS[team])}
+      </div>`).join('') + '</div>';
+
+  // Detail table
+  const tbody = document.getElementById('rpt-table-body');
+  if (data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="no-data">No tickets in selected period.</td></tr>';
+  } else {
+    tbody.innerHTML = data.map((t,i) => {
+      const pc = PRI_COLORS[t.priority]||'#7a7f95';
+      const tc = TEAM_COLORS[t.routeTo]||'#f5a623';
+      return `<tr>
+        <td style="color:var(--muted);font-size:11px;">${t.id}</td>
+        <td style="font-size:12px;white-space:nowrap;">${t.dateDisplay}</td>
+        <td style="font-weight:600;">${t.vendorName||'—'}</td>
+        <td style="font-size:12px;font-family:monospace;">${t.vendorId||'—'}</td>
+        <td><span class="badge" style="background:#5b9cf618;border-color:#5b9cf644;color:#5b9cf6;font-size:10px;">${t.category}</span></td>
+        <td><span class="badge" style="background:${tc}18;border-color:${tc}44;color:${tc};font-size:10px;">${t.routeTo}</span></td>
+        <td><span class="badge" style="background:${pc}18;border-color:${pc}44;color:${pc};font-size:10px;">${t.priority}</span></td>
+        <td style="font-size:12px;">${t.agent||'—'}</td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+function exportLogPDF() {
+  if (filteredTickets().length === 0) { toast('No tickets to export.'); return; }
+  window.print();
+}
+
+function exportReportPDF() { window.print(); }
+
+function today() { return new Date().toISOString().slice(0,10); }
+
+// ─── INIT ───
+updateCount();
+</script>
+</body>
+</html>
